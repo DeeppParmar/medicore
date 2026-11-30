@@ -1,0 +1,104 @@
+{
+  "info": {
+    "name": "MediCore Hospital API v1",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Postman collection for MediCore synthetic hospital operations API."
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:4000/api/v1" },
+    { "key": "token", "value": "" },
+    { "key": "patientId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth - Login (Doctor)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"doctor@medicore.local\",\n  \"password\": \"MediCorePass123!\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Patients - List",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/patients"
+      }
+    },
+    {
+      "name": "Providers - List",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/providers"
+      }
+    },
+    {
+      "name": "Appointments - Book",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/appointments",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"patientId\": \"{{patientId}}\",\n  \"providerId\": \"<provider-uuid>\",\n  \"scheduledStart\": \"2026-12-20T10:00:00Z\",\n  \"scheduledEnd\": \"2026-12-20T10:30:00Z\",\n  \"timezone\": \"UTC\",\n  \"reason\": \"Routine checkup\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Encounters - List",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/encounters"
+      }
+    },
+    {
+      "name": "Labs - List Orders",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/labs/orders"
+      }
+    },
+    {
+      "name": "Billing - List Invoices",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/invoices"
+      }
+    },
+    {
+      "name": "Consents - Update",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/consents",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"patientId\": \"{{patientId}}\",\n  \"scope\": \"clinical_records\",\n  \"status\": \"granted\",\n  \"reason\": \"Patient consent\"\n}"
+        }
+      }
+    },
+    {
+      "name": "FHIR - Export Patient Bundle",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/fhir/export/patient/{{patientId}}"
+      }
+    }
+  ]
+}

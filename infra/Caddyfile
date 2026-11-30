@@ -1,0 +1,22 @@
+# HTTPS Reverse Proxy (Caddy) for MediCore
+# Automatically provisions TLS certificates in production.
+medicore.example.com {
+  encode gzip
+
+  handle /api/* {
+    reverse_proxy backend:4000
+  }
+
+  handle /health {
+    reverse_proxy backend:4000
+  }
+
+  handle /analytics/* {
+    uri strip_prefix /analytics
+    reverse_proxy python-analytics:8000
+  }
+
+  handle {
+    reverse_proxy frontend:3000
+  }
+}

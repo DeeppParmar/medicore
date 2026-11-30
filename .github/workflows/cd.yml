@@ -1,0 +1,27 @@
+name: MediCore CD (Approval-Controlled Release)
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target environment'
+        required: true
+        type: choice
+        options:
+          - staging
+          - production
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify release readiness
+        run: |
+          echo "Deploying MediCore to ${{ inputs.environment }} (requires environment approval gate in GitHub Settings)"
+      - name: Run database migration check
+        working-directory: backend
+        run: |
+          npm ci
+          npm run migrate
