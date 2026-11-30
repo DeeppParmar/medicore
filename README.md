@@ -8,25 +8,15 @@
 - Optional: **Docker** & **Docker Compose** (for containerized Postgres/Redis stack)
 
 ## Quick Start (Windows `.bat` Scripts)
-1. **Setup** (installs dependencies, runs DB migrations & synthetic seed):
+1. **One-click run** (auto-uses Docker Compose if Docker is running, otherwise runs locally with PGlite + Python Uvicorn + Node/Next):
    ```bat
-   setup.bat
+   run.bat
    ```
-2. **Start all services** (Backend `:4000`, Python Analytics `:8000`, Frontend `:3000`):
-   ```bat
-   start.bat
-   ```
-   - Frontend UI: http://localhost:3000
-   - Backend Swagger/OpenAPI Docs: http://localhost:4000/api/docs
-   - Python FastAPI Docs: http://localhost:8000/docs
-3. **Run all automated tests**:
-   ```bat
-   test.bat
-   ```
-4. **Stop local services**:
-   ```bat
-   stop.bat
-   ```
+2. **Or step-by-step**:
+   - `setup.bat` — installs dependencies, builds, runs DB migrations & synthetic seed
+   - `start.bat` — starts Backend (`:4000`), Python Uvicorn (`:8000`), Frontend (`:3000`)
+   - `test.bat` — runs all automated tests (Backend, Python, Frontend)
+   - `stop.bat` — stops local service windows
 
 ## Synthetic Demo Accounts (Password: `MediCorePass123!`)
 | Role | Email |

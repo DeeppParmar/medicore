@@ -3,7 +3,9 @@ import path from 'node:path';
 import { execSql, query, closeDb } from './client';
 
 export async function runMigrations(): Promise<string[]> {
-  const migrationsDir = path.resolve(__dirname, 'migrations');
+  const distMigrations = path.resolve(__dirname, 'migrations');
+  const srcMigrations = path.resolve(__dirname, '../../src/db/migrations');
+  const migrationsDir = fs.existsSync(distMigrations) ? distMigrations : srcMigrations;
   const files = fs
     .readdirSync(migrationsDir)
     .filter((f) => f.endsWith('.sql'))
