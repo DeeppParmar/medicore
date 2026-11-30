@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { query } from '../db/client';
-import { authenticate, ensurePatientAccess, requireRole } from '../middleware/auth';
+import { authenticate, ensurePatientAccess } from '../middleware/auth';
+import { requirePermission } from '../middleware/permissions';
 import { AppError } from '../middleware/errorHandler';
 import { recordAudit } from '../services/audit';
 
@@ -36,7 +37,7 @@ const ENCOUNTER_TRANSITIONS: Record<string, string[]> = {
   cancelled: [],
 };
 
-router.get('/', async (req, res, next) => {
+router.get('/', requirePermission('encounter:read_own', 'encounter:read_all'), async (req, res, next) => {
   try {
     const patientId = typeof req.query.patientId === 'string' ? req.query.patientId : null;
     if (req.user!.role === 'patient') {
@@ -100,7 +101,7 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-router.post('/', requireRole('doctor', 'nurse', 'hospital_administrator'), async (req, res, next) => {
+router.post('/', requirePermission('encounter:create'), async (req, res, next) => {
   try {
     const body = createEncounterSchema.parse(req.body);
     await ensurePatientAccess(req, body.patientId, 'clinical_records');
@@ -136,7 +137,7 @@ router.post('/', requireRole('doctor', 'nurse', 'hospital_administrator'), async
   }
 });
 
-router.patch('/:id', requireRole('doctor', 'nurse'), async (req, res, next) => {
+router.patch('/:id', requirePermission('encounter:update'), async (req, res, next) => {
   try {
     const body = updateEncounterSchema.parse(req.body);
     const existing = await query<{ id: string; patient_id: string; status: string; vitals_json: unknown; clinical_notes: string | null }>(
@@ -193,7 +194,7 @@ router.patch('/:id', requireRole('doctor', 'nurse'), async (req, res, next) => {
   }
 });
 
-router.post('/:id/diagnoses', requireRole('doctor'), async (req, res, next) => {
+router.post('/:id/diagnoses', requirePermission('diagnosis:create'), async (req, res, next) => {
   try {
     const body = diagnosisSchema.parse(req.body);
     const encRes = await query<{ id: string; patient_id: string }>(

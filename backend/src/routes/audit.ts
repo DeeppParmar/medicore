@@ -1,9 +1,10 @@
 import { Router } from 'express';
 import { query } from '../db/client';
-import { authenticate, requireRole } from '../middleware/auth';
+import { authenticate } from '../middleware/auth';
+import { requirePermission } from '../middleware/permissions';
 
 const router = Router();
-router.use(authenticate, requireRole('hospital_administrator'));
+router.use(authenticate, requirePermission('audit:read'));
 
 router.get('/', async (req, res, next) => {
   try {

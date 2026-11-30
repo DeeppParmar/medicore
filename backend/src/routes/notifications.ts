@@ -1,11 +1,12 @@
 import { Router } from 'express';
 import { query } from '../db/client';
-import { authenticate, requireRole } from '../middleware/auth';
+import { authenticate } from '../middleware/auth';
+import { requirePermission } from '../middleware/permissions';
 import { AppError } from '../middleware/errorHandler';
 import { processNotificationJob } from '../services/notifications';
 
 const router = Router();
-router.use(authenticate, requireRole('hospital_administrator', 'receptionist'));
+router.use(authenticate, requirePermission('notification:manage'));
 
 router.get('/', async (_req, res, next) => {
   try {

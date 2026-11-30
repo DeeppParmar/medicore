@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { query } from '../db/client';
-import { authenticate, requireRole } from '../middleware/auth';
+import { authenticate } from '../middleware/auth';
+import { requirePermission } from '../middleware/permissions';
 
 const router = Router();
 router.use(authenticate);
@@ -60,7 +61,7 @@ router.get('/providers', async (_req, res, next) => {
 
 router.post(
   '/providers/:id/schedules',
-  requireRole('hospital_administrator', 'receptionist', 'doctor'),
+  requirePermission('provider:manage_schedule'),
   async (req, res, next) => {
     try {
       const body = scheduleSchema.parse(req.body);

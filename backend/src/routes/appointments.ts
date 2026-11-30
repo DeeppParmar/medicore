@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { query, withTransaction } from '../db/client';
-import { authenticate, ensurePatientAccess, requireRole } from '../middleware/auth';
+import { authenticate, ensurePatientAccess } from '../middleware/auth';
+import { requirePermission } from '../middleware/permissions';
 import { AppError } from '../middleware/errorHandler';
 import { recordAudit } from '../services/audit';
 import { enqueueNotification } from '../services/notifications';
@@ -34,7 +35,7 @@ const ALLOWED_TRANSITIONS: Record<string, string[]> = {
   cancelled: [],
 };
 
-router.get('/', async (req, res, next) => {
+router.get('/', requirePermission('appointment:read_own', 'appointment:read_all'), async (req, res, next) => {
   try {
     const page = Math.max(1, Number(req.query.page || 1));
     const limit = Math.min(100, Math.max(1, Number(req.query.limit || 20)));
@@ -93,7 +94,7 @@ router.get('/', async (req, res, next) => {
 
 router.post(
   '/',
-  requireRole('patient', 'receptionist', 'doctor', 'nurse', 'hospital_administrator'),
+  requirePermission('appointment:create'),
   async (req, res, next) => {
     try {
       const body = createApptSchema.parse(req.body);
@@ -196,7 +197,7 @@ router.post(
   },
 );
 
-router.patch('/:id/status', async (req, res, next) => {
+router.patch('/:id/status', requirePermission('appointment:update_status', 'appointment:cancel_own'), async (req, res, next) => {
   try {
     const body = statusSchema.parse(req.body);
     const apptRes = await query<{ id: string; patient_id: string; status: string }>(

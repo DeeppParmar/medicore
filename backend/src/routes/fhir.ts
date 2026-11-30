@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { config } from '../config';
 import { query } from '../db/client';
-import { authenticate, ensurePatientAccess, requireRole } from '../middleware/auth';
+import { authenticate, ensurePatientAccess } from '../middleware/auth';
+import { requirePermission } from '../middleware/permissions';
 import { AppError } from '../middleware/errorHandler';
 import { recordAudit } from '../services/audit';
 
@@ -45,7 +46,7 @@ router.post('/mock/Bundle', (req, res) => {
 router.post(
   '/export/patient/:patientId',
   authenticate,
-  requireRole('doctor', 'nurse', 'hospital_administrator'),
+  requirePermission('fhir:export'),
   async (req, res, next) => {
     try {
       const patientId = String(req.params.patientId);

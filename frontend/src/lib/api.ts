@@ -14,6 +14,7 @@ export interface AuthUser {
   role: UserRole;
   staffProfileId?: string | null;
   patientId?: string | null;
+  permissions?: string[];
 }
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';

@@ -271,4 +271,41 @@ describe('MediCore Backend API & Security Tests', () => {
     expect(exported.body.data.bundle.resourceType).toBe('Bundle');
     expect(exported.body.data.bundle.entry.length).toBeGreaterThan(0);
   });
+
+  it('returns role-scoped permissions and enforces grantedToRole consent', async () => {
+    const admin = await loginAs('admin@medicore.local');
+    const nurse = await loginAs('nurse@medicore.local');
+    const p1 = await loginAs('patient@medicore.local');
+
+    // Admin can view full permission matrix; nurse cannot
+    const matrixOk = await request(app)
+      .get('/api/v1/auth/permissions')
+      .set('Authorization', `Bearer ${admin.accessToken}`);
+    expect(matrixOk.status).toBe(200);
+    expect(matrixOk.body.data.doctor).toContain('diagnosis:create');
+
+    const matrixDenied = await request(app)
+      .get('/api/v1/auth/permissions')
+      .set('Authorization', `Bearer ${nurse.accessToken}`);
+    expect(matrixDenied.status).toBe(403);
+
+    // Patient revokes clinical_records specifically for nurse
+    const revokeNurse = await request(app)
+      .post('/api/v1/consents')
+      .set('Authorization', `Bearer ${p1.accessToken}`)
+      .send({
+        patientId: p1.user.patientId,
+        scope: 'clinical_records',
+        grantedToRole: 'nurse',
+        status: 'revoked',
+        reason: 'Limit nurse access',
+      });
+    expect(revokeNurse.status).toBe(201);
+
+    const nurseRead = await request(app)
+      .get(`/api/v1/encounters?patientId=${p1.user.patientId}`)
+      .set('Authorization', `Bearer ${nurse.accessToken}`);
+    expect(nurseRead.status).toBe(403);
+    expect(nurseRead.body.error.code).toBe('CONSENT_REQUIRED');
+  });
 });

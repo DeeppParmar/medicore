@@ -23,6 +23,8 @@ export function RoleDashboard({ user, token, onLogout }: Props) {
   const qc = useQueryClient();
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [auditOutcome, setAuditOutcome] = useState<string>('');
+  const [consentRole, setConsentRole] = useState<string>('');
 
   // Patient registration form (receptionist/admin)
   const [firstName, setFirstName] = useState('');
@@ -38,12 +40,29 @@ export function RoleDashboard({ user, token, onLogout }: Props) {
   const [apptEnd, setApptEnd] = useState('2026-12-15T10:30:00Z');
   const [apptReason, setApptReason] = useState('Routine follow-up');
 
-  const canSeePatients = ['receptionist', 'doctor', 'nurse', 'hospital_administrator'].includes(user.role);
-  const canSeeAppointments = ['patient', 'receptionist', 'doctor', 'nurse', 'hospital_administrator'].includes(user.role);
-  const canSeeClinical = ['patient', 'doctor', 'nurse', 'hospital_administrator'].includes(user.role);
-  const canSeeLabs = ['patient', 'doctor', 'nurse', 'laboratory_technician', 'hospital_administrator'].includes(user.role);
-  const canSeeBilling = ['patient', 'billing_officer', 'receptionist', 'hospital_administrator'].includes(user.role);
-  const isAdmin = user.role === 'hospital_administrator';
+  const perms = user.permissions;
+  const hasPerm = (p: string, fallbackRoles: string[]) =>
+    perms ? perms.includes(p) : fallbackRoles.includes(user.role);
+
+  const canSeePatients =
+    hasPerm('patient:read_all', ['receptionist', 'doctor', 'nurse', 'hospital_administrator', 'billing_officer']);
+  const canCreatePatient = hasPerm('patient:create', ['receptionist', 'doctor', 'nurse', 'hospital_administrator']);
+  const canSeeAppointments =
+    hasPerm('appointment:read_own', ['patient']) ||
+    hasPerm('appointment:read_all', ['receptionist', 'doctor', 'nurse', 'hospital_administrator']);
+  const canBookAppointment = hasPerm('appointment:create', ['patient', 'receptionist', 'doctor', 'nurse', 'hospital_administrator']);
+  const canSeeClinical =
+    hasPerm('encounter:read_own', ['patient']) ||
+    hasPerm('encounter:read_all', ['doctor', 'nurse', 'hospital_administrator']);
+  const canSeeLabs =
+    hasPerm('lab_order:read_own', ['patient']) ||
+    hasPerm('lab_order:read_all', ['doctor', 'nurse', 'laboratory_technician', 'hospital_administrator']);
+  const canSeeBilling =
+    hasPerm('invoice:read_own', ['patient']) ||
+    hasPerm('invoice:read_all', ['billing_officer', 'receptionist', 'hospital_administrator']);
+  const canManageInvoices = hasPerm('invoice:update_status', ['billing_officer', 'hospital_administrator']);
+  const canManageConsent = hasPerm('consent:manage', ['patient', 'receptionist', 'hospital_administrator']);
+  const canReadAudit = hasPerm('audit:read', ['hospital_administrator']);
 
   const patientsQ = useQuery({
     queryKey: ['patients'],
@@ -88,9 +107,19 @@ export function RoleDashboard({ user, token, onLogout }: Props) {
   });
 
   const auditsQ = useQuery({
-    queryKey: ['audit-logs'],
-    queryFn: () => apiFetch<{ data: Array<Record<string, string>> }>('/audit-logs?limit=15', token),
-    enabled: isAdmin,
+    queryKey: ['audit-logs', auditOutcome],
+    queryFn: () =>
+      apiFetch<{ data: Array<Record<string, string>> }>(
+        `/audit-logs?limit=15${auditOutcome ? `&outcome=${auditOutcome}` : ''}`,
+        token,
+      ),
+    enabled: canReadAudit,
+  });
+
+  const permissionsMatrixQ = useQuery({
+    queryKey: ['permissions-matrix'],
+    queryFn: () => apiFetch<{ data: Record<string, string[]> }>('/auth/permissions', token),
+    enabled: canReadAudit,
   });
 
   const analyticsQ = useQuery({
@@ -112,7 +141,7 @@ export function RoleDashboard({ user, token, onLogout }: Props) {
       });
       return res.json();
     },
-    enabled: isAdmin && Boolean(apptsQ.data),
+    enabled: canReadAudit && Boolean(apptsQ.data),
   });
 
   const createPatient = useMutation({
@@ -155,7 +184,12 @@ export function RoleDashboard({ user, token, onLogout }: Props) {
     mutationFn: async (vars: { scope: string; status: 'granted' | 'revoked' }) =>
       apiFetch('/consents', token, {
         method: 'POST',
-        body: JSON.stringify({ patientId: user.patientId, ...vars, reason: 'Patient portal update' }),
+        body: JSON.stringify({
+          patientId: user.patientId,
+          ...vars,
+          ...(consentRole ? { grantedToRole: consentRole } : {}),
+          reason: 'Patient portal update',
+        }),
       }),
     onSuccess: () => {
       setErrorMsg(null);
@@ -205,9 +239,22 @@ export function RoleDashboard({ user, token, onLogout }: Props) {
       )}
 
       {/* Patient Consent Portal */}
-      {user.role === 'patient' && (
+      {user.role === 'patient' && canManageConsent && (
         <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <h2 className="mb-3 text-lg font-semibold">My Consent Controls</h2>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold">My Consent Controls</h2>
+            <select
+              aria-label="Consent target role"
+              value={consentRole}
+              onChange={(e) => setConsentRole(e.target.value)}
+              className="rounded border border-slate-300 px-2 py-1 text-xs"
+            >
+              <option value="">All authorized staff roles</option>
+              <option value="doctor">doctor only</option>
+              <option value="nurse">nurse only</option>
+              <option value="laboratory_technician">laboratory_technician only</option>
+            </select>
+          </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {['clinical_records', 'lab_sharing', 'fhir_exchange', 'notifications'].map((scope) => {
               const latest = consentsQ.data?.data?.find((c) => c.scope === scope)?.status || 'not_set';
@@ -239,7 +286,7 @@ export function RoleDashboard({ user, token, onLogout }: Props) {
       )}
 
       {/* Receptionist / Admin: Patient Registration */}
-      {(user.role === 'receptionist' || isAdmin) && (
+      {canCreatePatient && user.role !== 'doctor' && user.role !== 'nurse' && (
         <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <h2 className="mb-3 text-lg font-semibold">Register Synthetic Patient</h2>
           <form
@@ -297,7 +344,7 @@ export function RoleDashboard({ user, token, onLogout }: Props) {
       {canSeeAppointments && (
         <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <h2 className="mb-3 text-lg font-semibold">Appointments</h2>
-          {(user.role === 'receptionist' || user.role === 'patient' || isAdmin) && (
+          {canBookAppointment && (
             <form
               className="mb-4 grid gap-2 sm:grid-cols-5"
               onSubmit={(e) => {
@@ -420,7 +467,7 @@ export function RoleDashboard({ user, token, onLogout }: Props) {
                 <span>
                   <span className="font-medium">{String(inv.invoice_number)}</span> — ${(Number(inv.amount_cents) / 100).toFixed(2)} ({String(inv.status)})
                 </span>
-                {(user.role === 'billing_officer' || isAdmin) && inv.status === 'issued' && (
+                {canManageInvoices && inv.status === 'issued' && (
                   <button
                     type="button"
                     onClick={() => markInvoicePaid.mutate(String(inv.id))}
@@ -435,8 +482,8 @@ export function RoleDashboard({ user, token, onLogout }: Props) {
         </section>
       )}
 
-      {/* Hospital Admin: Python Analytics + Audit Logs */}
-      {isAdmin && (
+      {/* Hospital Admin: Python Analytics + Audit Logs + Role-Permission Matrix */}
+      {canReadAudit && (
         <div className="grid gap-6 lg:grid-cols-2">
           <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
             <h2 className="mb-2 text-lg font-semibold">Operational Analytics (FastAPI)</h2>
@@ -452,7 +499,19 @@ export function RoleDashboard({ user, token, onLogout }: Props) {
           </section>
 
           <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-            <h2 className="mb-2 text-lg font-semibold">Recent Audit Logs</h2>
+            <div className="mb-2 flex items-center justify-between">
+              <h2 className="text-lg font-semibold">Recent Audit Logs</h2>
+              <select
+                aria-label="Audit outcome filter"
+                value={auditOutcome}
+                onChange={(e) => setAuditOutcome(e.target.value)}
+                className="rounded border border-slate-300 px-2 py-1 text-xs"
+              >
+                <option value="">All outcomes</option>
+                <option value="allow">allow</option>
+                <option value="deny">deny</option>
+              </select>
+            </div>
             <ul className="max-h-56 space-y-1 overflow-y-auto text-xs">
               {auditsQ.data?.data?.map((a) => (
                 <li key={a.id} className="rounded bg-slate-50 p-1.5">
@@ -460,6 +519,24 @@ export function RoleDashboard({ user, token, onLogout }: Props) {
                 </li>
               ))}
             </ul>
+          </section>
+
+          <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm lg:col-span-2">
+            <h2 className="mb-2 text-lg font-semibold">Role &amp; Permission Matrix</h2>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {Object.entries(permissionsMatrixQ.data?.data || {}).map(([roleName, rolePerms]) => (
+                <div key={roleName} className="rounded-lg border border-slate-200 p-2.5 text-xs">
+                  <div className="mb-1 font-semibold text-slate-900">{roleName}</div>
+                  <div className="flex flex-wrap gap-1">
+                    {rolePerms.map((p) => (
+                      <span key={p} className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-700">
+                        {p}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
           </section>
         </div>
       )}

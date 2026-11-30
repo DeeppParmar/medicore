@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { query } from '../db/client';
-import { authenticate, ensurePatientAccess, requireRole } from '../middleware/auth';
+import { authenticate, ensurePatientAccess } from '../middleware/auth';
+import { requirePermission } from '../middleware/permissions';
 import { AppError } from '../middleware/errorHandler';
 import { recordAudit } from '../services/audit';
 
@@ -33,7 +34,7 @@ const INVOICE_TRANSITIONS: Record<string, string[]> = {
   void: [],
 };
 
-router.get('/', async (req, res, next) => {
+router.get('/', requirePermission('invoice:read_own', 'invoice:read_all'), async (req, res, next) => {
   try {
     if (req.user!.role === 'patient') {
       if (!req.user!.patientId) {
@@ -63,7 +64,7 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-router.post('/', requireRole('billing_officer', 'hospital_administrator'), async (req, res, next) => {
+router.post('/', requirePermission('invoice:create'), async (req, res, next) => {
   try {
     const body = createInvoiceSchema.parse(req.body);
     const amountCents = body.lineItems.reduce((sum, item) => sum + item.amountCents, 0);
@@ -101,7 +102,7 @@ router.post('/', requireRole('billing_officer', 'hospital_administrator'), async
   }
 });
 
-router.patch('/:id/status', requireRole('billing_officer', 'hospital_administrator'), async (req, res, next) => {
+router.patch('/:id/status', requirePermission('invoice:update_status'), async (req, res, next) => {
   try {
     const body = statusSchema.parse(req.body);
     const existing = await query<{ id: string; patient_id: string; status: string }>(

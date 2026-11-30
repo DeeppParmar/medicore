@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { query } from '../db/client';
-import { authenticate, ensurePatientAccess, requireRole } from '../middleware/auth';
+import { authenticate, ensurePatientAccess } from '../middleware/auth';
+import { requirePermission } from '../middleware/permissions';
 import { AppError } from '../middleware/errorHandler';
 import { recordAudit } from '../services/audit';
 
@@ -21,7 +22,7 @@ const createPatientSchema = z.object({
 
 const updatePatientSchema = createPatientSchema.partial();
 
-router.get('/', async (req, res, next) => {
+router.get('/', requirePermission('patient:read_own', 'patient:read_all'), async (req, res, next) => {
   try {
     const page = Math.max(1, Number(req.query.page || 1));
     const limit = Math.min(100, Math.max(1, Number(req.query.limit || 20)));
@@ -65,7 +66,7 @@ router.get('/', async (req, res, next) => {
 
 router.post(
   '/',
-  requireRole('receptionist', 'hospital_administrator', 'doctor', 'nurse'),
+  requirePermission('patient:create'),
   async (req, res, next) => {
     try {
       const body = createPatientSchema.parse(req.body);
@@ -133,7 +134,7 @@ router.get('/:id', async (req, res, next) => {
 
 router.patch(
   '/:id',
-  requireRole('receptionist', 'hospital_administrator', 'patient'),
+  requirePermission('patient:update'),
   async (req, res, next) => {
     try {
       const patientId = String(req.params.id);

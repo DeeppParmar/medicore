@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { query, withTransaction } from '../db/client';
-import { authenticate, ensurePatientAccess, requireRole } from '../middleware/auth';
+import { authenticate, ensurePatientAccess } from '../middleware/auth';
+import { requirePermission } from '../middleware/permissions';
 import { AppError } from '../middleware/errorHandler';
 import { recordAudit } from '../services/audit';
 
@@ -37,7 +38,7 @@ const LAB_TRANSITIONS: Record<string, string[]> = {
   cancelled: [],
 };
 
-router.get('/orders', async (req, res, next) => {
+router.get('/orders', requirePermission('lab_order:read_own', 'lab_order:read_all'), async (req, res, next) => {
   try {
     if (req.user!.role === 'patient') {
       if (!req.user!.patientId) {
@@ -89,7 +90,7 @@ router.get('/orders', async (req, res, next) => {
   }
 });
 
-router.post('/orders', requireRole('doctor', 'nurse'), async (req, res, next) => {
+router.post('/orders', requirePermission('lab_order:create'), async (req, res, next) => {
   try {
     const body = createLabOrderSchema.parse(req.body);
     await ensurePatientAccess(req, body.patientId, 'lab_sharing');
@@ -122,7 +123,7 @@ router.post('/orders', requireRole('doctor', 'nurse'), async (req, res, next) =>
   }
 });
 
-router.patch('/orders/:id/status', requireRole('laboratory_technician', 'doctor', 'nurse'), async (req, res, next) => {
+router.patch('/orders/:id/status', requirePermission('lab_order:update_status'), async (req, res, next) => {
   try {
     const body = orderStatusSchema.parse(req.body);
     const existing = await query<{ id: string; patient_id: string; status: string }>(
@@ -149,7 +150,7 @@ router.patch('/orders/:id/status', requireRole('laboratory_technician', 'doctor'
   }
 });
 
-router.post('/orders/:id/result', requireRole('laboratory_technician'), async (req, res, next) => {
+router.post('/orders/:id/result', requirePermission('lab_result:record'), async (req, res, next) => {
   try {
     const body = createLabResultSchema.parse(req.body);
     const result = await withTransaction(async (tx) => {

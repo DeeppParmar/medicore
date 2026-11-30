@@ -28,7 +28,7 @@ describe('RoleDashboard RBAC UI rendering', () => {
     expect(screen.queryByText('Register Synthetic Patient')).not.toBeInTheDocument();
   });
 
-  it('shows audit logs and analytics for hospital_administrator', () => {
+  it('shows audit logs, analytics, and permission matrix for hospital_administrator', () => {
     renderWithQuery(
       <RoleDashboard
         user={{ id: 'u2', email: 'admin@medicore.local', fullName: 'Avery', role: 'hospital_administrator' }}
@@ -38,6 +38,7 @@ describe('RoleDashboard RBAC UI rendering', () => {
     );
     expect(screen.getByText('Recent Audit Logs')).toBeInTheDocument();
     expect(screen.getByText('Operational Analytics (FastAPI)')).toBeInTheDocument();
+    expect(screen.getByText('Role & Permission Matrix')).toBeInTheDocument();
   });
 
   it('shows only lab orders for laboratory_technician', () => {

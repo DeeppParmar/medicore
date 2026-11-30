@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { query } from '../db/client';
-import { authenticate, ensurePatientAccess, requireRole } from '../middleware/auth';
+import { authenticate, ensurePatientAccess } from '../middleware/auth';
+import { requirePermission } from '../middleware/permissions';
 import { AppError } from '../middleware/errorHandler';
 import { recordAudit } from '../services/audit';
 
@@ -29,7 +30,7 @@ const RX_TRANSITIONS: Record<string, string[]> = {
   cancelled: [],
 };
 
-router.get('/', async (req, res, next) => {
+router.get('/', requirePermission('prescription:read_own', 'prescription:read_all'), async (req, res, next) => {
   try {
     if (req.user!.role === 'patient') {
       if (!req.user!.patientId) {
@@ -68,7 +69,7 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-router.post('/', requireRole('doctor'), async (req, res, next) => {
+router.post('/', requirePermission('prescription:create'), async (req, res, next) => {
   try {
     const body = createPrescriptionSchema.parse(req.body);
     await ensurePatientAccess(req, body.patientId, 'clinical_records');
@@ -110,7 +111,7 @@ router.post('/', requireRole('doctor'), async (req, res, next) => {
   }
 });
 
-router.patch('/:id/status', requireRole('doctor', 'nurse'), async (req, res, next) => {
+router.patch('/:id/status', requirePermission('prescription:update_status'), async (req, res, next) => {
   try {
     const body = statusSchema.parse(req.body);
     const existing = await query<{ id: string; patient_id: string; status: string }>(

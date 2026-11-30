@@ -7,6 +7,7 @@ import { config } from '../config';
 import { query } from '../db/client';
 import { authenticate } from '../middleware/auth';
 import { AppError } from '../middleware/errorHandler';
+import { getPermissionsForRole, requirePermission, ROLE_PERMISSIONS } from '../middleware/permissions';
 import { recordAudit } from '../services/audit';
 import { UserRole } from '../types/express';
 
@@ -115,6 +116,7 @@ router.post('/login', async (req, res, next) => {
         role: user.role,
         staffProfileId: user.staff_profile_id,
         patientId: user.patient_id,
+        permissions: getPermissionsForRole(user.role),
       },
     });
   } catch (err) {
@@ -182,7 +184,16 @@ router.post('/logout', async (req, res, next) => {
 });
 
 router.get('/me', authenticate, (req, res) => {
-  res.json({ user: req.user });
+  res.json({
+    user: {
+      ...req.user,
+      permissions: getPermissionsForRole(req.user!.role),
+    },
+  });
+});
+
+router.get('/permissions', authenticate, requirePermission('audit:read'), (_req, res) => {
+  res.json({ data: ROLE_PERMISSIONS });
 });
 
 export default router;

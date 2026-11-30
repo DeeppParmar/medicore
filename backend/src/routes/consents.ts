@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { query } from '../db/client';
-import { authenticate, ensurePatientAccess, requireRole } from '../middleware/auth';
+import { authenticate, ensurePatientAccess } from '../middleware/auth';
+import { requirePermission } from '../middleware/permissions';
 import { recordAudit } from '../services/audit';
 
 const router = Router();
@@ -10,11 +11,21 @@ router.use(authenticate);
 const consentSchema = z.object({
   patientId: z.string().uuid(),
   scope: z.enum(['clinical_records', 'lab_sharing', 'fhir_exchange', 'notifications']),
+  grantedToRole: z
+    .enum([
+      'receptionist',
+      'doctor',
+      'nurse',
+      'laboratory_technician',
+      'billing_officer',
+      'hospital_administrator',
+    ])
+    .optional(),
   status: z.enum(['granted', 'revoked']),
   reason: z.string().max(300).optional(),
 });
 
-router.get('/:patientId', async (req, res, next) => {
+router.get('/:patientId', requirePermission('consent:read_own', 'consent:read_all'), async (req, res, next) => {
   try {
     const patientId = String(req.params.patientId);
     await ensurePatientAccess(req, patientId);
@@ -31,17 +42,17 @@ router.get('/:patientId', async (req, res, next) => {
 
 router.post(
   '/',
-  requireRole('patient', 'receptionist', 'hospital_administrator'),
+  requirePermission('consent:manage'),
   async (req, res, next) => {
     try {
       const body = consentSchema.parse(req.body);
       await ensurePatientAccess(req, body.patientId);
 
       const created = await query(
-        `INSERT INTO consents (patient_id, scope, status, granted_by, reason)
-         VALUES ($1, $2, $3, $4, $5)
+        `INSERT INTO consents (patient_id, scope, granted_to_role, status, granted_by, reason)
+         VALUES ($1, $2, $3, $4, $5, $6)
          RETURNING *`,
-        [body.patientId, body.scope, body.status, req.user!.id, body.reason ?? null],
+        [body.patientId, body.scope, body.grantedToRole ?? null, body.status, req.user!.id, body.reason ?? null],
       );
 
       await recordAudit({

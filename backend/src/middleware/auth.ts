@@ -87,12 +87,13 @@ export async function ensurePatientAccess(
 
   // Non-patient staff: verify consent when accessing clinical/lab/FHIR records
   if (requiredConsentScope) {
-    const consentRes = await query<{ status: string }>(
-      `SELECT status FROM consents
+    const consentRes = await query<{ status: string; granted_to_role: string | null }>(
+      `SELECT status, granted_to_role FROM consents
        WHERE patient_id = $1 AND scope = $2
+         AND (granted_to_role IS NULL OR granted_to_role = $3)
        ORDER BY updated_at DESC, created_at DESC
        LIMIT 1`,
-      [patientId, requiredConsentScope],
+      [patientId, requiredConsentScope, user.role],
     );
     const latestStatus = consentRes.rows[0]?.status;
     if (latestStatus !== 'granted') {
