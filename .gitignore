@@ -11,6 +11,7 @@ venv/
 .env.local
 *.log
 data/
+backups/
 coverage/
 playwright-report/
 test-results/
