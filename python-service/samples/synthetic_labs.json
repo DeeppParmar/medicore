@@ -1,0 +1,34 @@
+{
+  "records": [
+    {
+      "order_id": "LAB-001",
+      "patient_id": "PAT-001",
+      "test_code": "CBC",
+      "value": 13.8,
+      "unit": "g/dL",
+      "ordered_at": "2026-12-01T08:00:00Z",
+      "completed_at": "2026-12-01T08:45:00Z"
+    },
+    {
+      "order_id": "LAB-002",
+      "patient_id": "PAT-002",
+      "test_code": "GLU",
+      "value": 115.0,
+      "unit": "mg/dL",
+      "ordered_at": "2026-12-01T09:00:00Z",
+      "completed_at": "2026-12-01T09:30:00Z"
+    },
+    {
+      "order_id": "LAB-BAD-UNIT",
+      "patient_id": "PAT-003",
+      "test_code": "GLU",
+      "value": 5.5,
+      "unit": "mmol/L",
+      "ordered_at": "2026-12-01T09:00:00Z",
+      "completed_at": "2026-12-01T09:30:00Z"
+    },
+    {
+      "order_id": "LAB-MALFORMED"
+    }
+  ]
+}
